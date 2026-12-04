@@ -1,0 +1,482 @@
+// Studio Cafe, mapped onto the Neon PostgreSQL schema.
+//
+// SOURCE OF TRUTH: prisma/migrations/0_init/migration.sql (your Studio Cafe SQL). This file only
+// describes those tables to Prisma: every model and field is @@map/@map-ped to the exact table and
+// column names, and the enums to the exact Postgres enum types.
+//
+// Lives in the database only (Prisma can't express them, so they are NOT repeated here):
+//   - check constraints (e.g. ck_orders_total_math, ck_payments_card_fields, ck_users_staff_login)
+//   - partial / expression unique indexes: uq_cart_items_line, uq_option_one_default_per_group,
+//     uq_payments_one_settled_per_order, uq_user_addresses_one_default (+ partial ix_* indexes)
+//   - triggers: updated_at stamping, the order status guard (also stamps confirmed_at, …) and the
+//     order_status_events audit log, immutable order_items
+//   - generated column order_items.line_total_cents, sequence order_public_id_seq
+// Never run `prisma migrate dev` / `db push` against Neon: they would try to "fix" these.
+// Money is integer cents everywhere.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // Neon pooled connection: the app
+  directUrl = env("DIRECT_URL") // Neon direct connection: migrations only
+}
+
+enum Role {
+  CUSTOMER
+  KITCHEN
+  RIDER
+  ADMIN
+
+  @@map("user_role")
+}
+
+enum FulfillmentType {
+  DINE_IN
+  PICKUP
+  DELIVERY
+
+  @@map("fulfillment_type")
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+
+  @@map("order_status")
+}
+
+enum PaymentProvider {
+  CARD
+  MOBILE_MONEY
+  PAY_AT_COUNTER
+  CASH_ON_DELIVERY
+
+  @@map("payment_provider")
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  UNPAID_AT_COUNTER
+  REFUNDED
+
+  @@map("payment_status")
+}
+
+enum MobileProvider {
+  MPESA
+  MTN
+  AIRTEL
+
+  @@map("mobile_provider")
+}
+
+/// Exactly one row (id = 1): opening hours, fees, tax, tables, delivery switches.
+model RestaurantSettings {
+  id                      Int      @id @default(1) @db.SmallInt
+  name                    String   @default("Studio Cafe")
+  address                 String   @default("")
+  timezone                String   @default("Africa/Kampala")
+  openingTime             DateTime @default(dbgenerated("'11:00:00'::time without time zone")) @map("opening_time") @db.Time(6)
+  closingTime             DateTime @default(dbgenerated("'22:00:00'::time without time zone")) @map("closing_time") @db.Time(6)
+  taxRateBps              Int      @default(1800) @map("tax_rate_bps")
+  /// Minor units of the currency (for UGX, 1 = UGX 1). Names say "cents" for historical reasons.
+  serviceFeeCents         Int      @default(3000) @map("service_fee_cents")
+  deliveryFeeCents        Int      @default(5000) @map("delivery_fee_cents")
+  currencyCode            String   @default("UGX") @map("currency_code")
+  currencySymbol          String   @default("UGX") @map("currency_symbol")
+  currencyDecimals        Int      @default(0) @map("currency_decimals") @db.SmallInt
+  pricesIncludeTax        Boolean  @default(false) @map("prices_include_tax")
+  taxLabel                String   @default("VAT") @map("tax_label")
+  defaultPhoneCountryCode String   @default("+256") @map("default_phone_country_code")
+  locale                  String   @default("en-UG")
+  enabledMobileProviders  String[] @default(["MTN", "AIRTEL"]) @map("enabled_mobile_providers")
+  tableCount              Int      @default(20) @map("table_count")
+  deliveryEnabled         Boolean  @default(true) @map("delivery_enabled")
+  allowCashOnDelivery     Boolean  @default(false) @map("allow_cash_on_delivery")
+  paymentTimeoutMinutes   Int      @default(15) @map("payment_timeout_minutes")
+  updatedAt               DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  // Public contact details and links (migration 3_contact_and_social). All optional.
+  contactPhone            String?  @map("contact_phone")
+  whatsappNumber          String?  @map("whatsapp_number")
+  contactEmail            String?  @map("contact_email")
+  instagramUrl            String?  @map("instagram_url")
+  facebookUrl             String?  @map("facebook_url")
+  tiktokUrl               String?  @map("tiktok_url")
+  googleMapsUrl           String?  @map("google_maps_url")
+  latitude                Decimal? @db.Decimal(9, 6)
+  longitude               Decimal? @db.Decimal(9, 6)
+  openingHoursText        String?  @map("opening_hours_text")
+
+  pilotMode            Boolean   @default(false) @map("pilot_mode")
+  pilotMaxActiveOrders Int       @default(15) @map("pilot_max_active_orders")
+  pilotAllowedTables   Int[]     @default([]) @map("pilot_allowed_tables")
+  pilotBannerText      String    @default("We're in early access. Thank you for helping us improve.") @map("pilot_banner_text")
+  orderingPaused       Boolean   @default(false) @map("ordering_paused")
+  orderingPausedReason String?   @map("ordering_paused_reason")
+  orderingPausedUntil  DateTime? @map("ordering_paused_until") @db.Timestamptz(6)
+
+  @@map("restaurant_settings")
+}
+
+/// Public contact form inbox (POST /api/contact). Partial index ix_contact_messages_open lives in the SQL migration.
+model ContactMessage {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String
+  phone         String?
+  message       String
+  /// contact | pilot_feedback
+  type          String    @default("contact")
+  orderPublicId String?   @map("order_public_id")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  handledAt     DateTime? @map("handled_at") @db.Timestamptz(6)
+
+  @@map("contact_messages")
+}
+
+model User {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fullName               String?   @map("full_name")
+  phone                  String?   @unique
+  email                  String?   @unique @db.Citext
+  passwordHash           String?   @map("password_hash")
+  role                   Role      @default(CUSTOMER)
+  isActive               Boolean   @default(true) @map("is_active")
+  lastSignInAt           DateTime? @map("last_sign_in_at") @db.Timestamptz(6)
+  failedLoginCount       Int       @default(0) @map("failed_login_count") @db.SmallInt
+  failedLoginWindowStart DateTime? @map("failed_login_window_start") @db.Timestamptz(6)
+  lockedUntil            DateTime? @map("locked_until") @db.Timestamptz(6)
+  mustChangePassword     Boolean   @default(false) @map("must_change_password")
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  auditEntries         AdminAuditLog[]
+  cart                 Cart?
+  addresses            UserAddress[]
+  orders               Order[]
+  statusEvents         OrderStatusEvent[]
+  resolvedStaffRequest StaffRequest[]
+
+  @@map("users")
+}
+
+model UserAddress {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  label     String?
+  line1     String
+  line2     String?
+  city      String
+  notes     String?
+  isDefault Boolean  @default(false) @map("is_default")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId], map: "ix_user_addresses_user")
+  @@map("user_addresses")
+}
+
+/// One-time sign-in codes. Only a hash of the code is ever stored.
+model OtpCode {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phone      String
+  codeHash   String    @map("code_hash")
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  attempts   Int       @default(0) @db.SmallInt
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([phone, createdAt(sort: Desc)], map: "ix_otp_phone_created")
+  @@map("otp_codes")
+}
+
+model MenuCategory {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String     @unique
+  slug      String     @unique
+  sortOrder Int        @default(0) @map("sort_order")
+  isActive  Boolean    @default(true) @map("is_active")
+  items     MenuItem[]
+
+  @@map("menu_categories")
+}
+
+model MenuItem {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  categoryId   String       @map("category_id") @db.Uuid
+  name         String
+  description  String       @default("")
+  priceCents   Int          @map("price_cents")
+  imageUrl     String?      @map("image_url")
+  prepTimeMin  Int          @map("prep_time_min")
+  isAvailable  Boolean      @default(true) @map("is_available") // kitchen "Sold out" toggle
+  isActive     Boolean      @default(true) @map("is_active") // admin soft delete
+  isVegan      Boolean      @default(false) @map("is_vegan")
+  isGlutenFree Boolean      @default(false) @map("is_gluten_free")
+  stationLabel String?      @map("station_label") // kitchen only; never sent to customers
+  sortOrder    Int          @default(0) @map("sort_order")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
+  category     MenuCategory @relation(fields: [categoryId], references: [id], onUpdate: NoAction)
+
+  options    MenuItemOption[]
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  allergens MenuItemAllergen[]
+
+  @@unique([categoryId, name], map: "uq_menu_items_category_name")
+  @@map("menu_items")
+}
+
+model MenuItemOption {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  menuItemId      String     @map("menu_item_id") @db.Uuid
+  groupName       String     @default("Portion size") @map("group_name")
+  name            String
+  priceDeltaCents Int        @default(0) @map("price_delta_cents")
+  isDefault       Boolean    @default(false) @map("is_default")
+  sortOrder       Int        @default(0) @map("sort_order")
+  menuItem        MenuItem   @relation(fields: [menuItemId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  cartItems       CartItem[]
+
+  @@unique([id, menuItemId], map: "uq_option_id_item")
+  @@unique([menuItemId, groupName, name], map: "uq_option_name_per_group")
+  @@index([menuItemId, sortOrder], map: "ix_menu_options_item")
+  @@map("menu_item_options")
+}
+
+/// One cart per signed-in user OR per anonymous guest token (ck_cart_single_owner).
+model Cart {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String?    @unique @map("user_id") @db.Uuid
+  guestToken  String?    @unique @map("guest_token")
+  tableNumber Int?       @map("table_number")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)
+  user        User?      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  items       CartItem[]
+
+  @@map("carts")
+}
+
+/// Same dish + option + notes is one line (expression index uq_cart_items_line).
+model CartItem {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cartId         String          @map("cart_id") @db.Uuid
+  menuItemId     String          @map("menu_item_id") @db.Uuid
+  optionId       String?         @map("option_id") @db.Uuid
+  unitPriceCents Int             @map("unit_price_cents") // base + option delta, set by the server
+  quantity       Int
+  notes          String?         @db.VarChar(200)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  cart           Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  menuItem       MenuItem        @relation(fields: [menuItemId], references: [id], onUpdate: NoAction)
+  option         MenuItemOption? @relation(fields: [optionId, menuItemId], references: [id, menuItemId], onDelete: Cascade, onUpdate: NoAction, map: "fk_cart_item_option")
+
+  @@index([cartId], map: "ix_cart_items_cart")
+  @@index([menuItemId], map: "ix_cart_items_menu_item")
+  @@map("cart_items")
+}
+
+/// public_id comes from order_public_id_seq (SC-8001, …); status changes are guarded and logged by triggers.
+model Order {
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  publicId         String          @unique @default(dbgenerated("('SC-'::text || (nextval('order_public_id_seq'::regclass))::text)")) @map("public_id")
+  userId           String?         @map("user_id") @db.Uuid
+  guestToken       String?         @map("guest_token")
+  fulfillmentType  FulfillmentType @map("fulfillment_type")
+  tableNumber      Int?            @map("table_number")
+  deliveryLine1    String?         @map("delivery_line1")
+  deliveryLine2    String?         @map("delivery_line2")
+  deliveryCity     String?         @map("delivery_city")
+  deliveryNotes    String?         @map("delivery_notes")
+  contactPhone     String          @map("contact_phone")
+  subtotalCents    Int             @map("subtotal_cents")
+  taxCents         Int             @map("tax_cents")
+  serviceFeeCents  Int             @default(0) @map("service_fee_cents")
+  deliveryFeeCents Int             @default(0) @map("delivery_fee_cents")
+  totalCents       Int             @map("total_cents")
+  /// true when the menu prices already included tax (total = subtotal + fees).
+  taxIncluded      Boolean         @default(false) @map("tax_included")
+  status           OrderStatus     @default(PENDING_PAYMENT)
+  paymentExpiresAt DateTime?       @map("payment_expires_at") @db.Timestamptz(6)
+  confirmedAt      DateTime?       @map("confirmed_at") @db.Timestamptz(6)
+  preparingAt      DateTime?       @map("preparing_at") @db.Timestamptz(6)
+  readyAt          DateTime?       @map("ready_at") @db.Timestamptz(6)
+  completedAt      DateTime?       @map("completed_at") @db.Timestamptz(6)
+  cancelledAt      DateTime?       @map("cancelled_at") @db.Timestamptz(6)
+  customerRating   Int?            @map("customer_rating") @db.SmallInt
+  ratingComment    String?         @map("rating_comment")
+  ratedAt          DateTime?       @map("rated_at") @db.Timestamptz(6)
+  idempotencyKey   String?         @unique @map("idempotency_key")
+  cancelReason     String?         @map("cancel_reason")
+  refundFlaggedAt  DateTime?       @map("refund_flagged_at") @db.Timestamptz(6)
+  refundNote       String?         @map("refund_note")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
+  user             User?           @relation(fields: [userId], references: [id], onUpdate: NoAction)
+
+  items         OrderItem[]
+  payments      Payment[]
+  events        OrderStatusEvent[]
+  staffRequests StaffRequest[]
+
+  @@index([userId, createdAt(sort: Desc)], map: "ix_orders_user_created")
+  @@index([createdAt(sort: Desc)], map: "ix_orders_created")
+  @@index([status, createdAt(sort: Desc)], map: "ix_orders_status_created")
+  @@map("orders")
+}
+
+/// One row per admin change (migration 5_admin_tools).
+model AdminAuditLog {
+  id        BigInt   @id @default(autoincrement())
+  userId    String?  @map("user_id") @db.Uuid
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([createdAt(sort: Desc)], map: "ix_admin_audit_created")
+  @@index([entity, entityId], map: "ix_admin_audit_entity")
+  @@map("admin_audit_log")
+}
+
+/// Immutable snapshot (trigger trg_order_items_no_update). line_total_cents is generated: never write it.
+model OrderItem {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId        String    @map("order_id") @db.Uuid
+  menuItemId     String?   @map("menu_item_id") @db.Uuid
+  itemName       String    @map("item_name")
+  optionName     String?   @map("option_name")
+  unitPriceCents Int       @map("unit_price_cents")
+  quantity       Int
+  lineTotalCents Int?      @default(dbgenerated("(unit_price_cents * quantity)")) @map("line_total_cents")
+  notes          String?   @db.VarChar(200)
+  stationLabel   String?   @map("station_label")
+  prepTimeMin    Int?      @map("prep_time_min")
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  menuItem       MenuItem? @relation(fields: [menuItemId], references: [id], onUpdate: NoAction)
+
+  @@index([menuItemId], map: "ix_order_items_menu_item")
+  @@index([orderId], map: "ix_order_items_order")
+  @@map("order_items")
+}
+
+/// One row per payment attempt; at most one settled (PAID / UNPAID_AT_COUNTER) per order.
+model Payment {
+  id                    String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId               String          @map("order_id") @db.Uuid
+  provider              PaymentProvider
+  status                PaymentStatus   @default(PENDING)
+  transactionRef        String?         @unique @map("transaction_ref")
+  amountCents           Int             @map("amount_cents")
+  cardBrand             String?         @map("card_brand")
+  cardLast4             String?         @map("card_last4") @db.Char(4)
+  mobileProvider        MobileProvider? @map("mobile_provider")
+  mobileNumberMasked    String?         @map("mobile_number_masked")
+  failureReason         String?         @map("failure_reason")
+  paidAt                DateTime?       @map("paid_at") @db.Timestamptz(6)
+  gateway               String?
+  providerTransactionId String?         @map("provider_transaction_id")
+  refundRequired        Boolean         @default(false) @map("refund_required")
+  refundReason          String?         @map("refund_reason")
+  refundedAt            DateTime?       @map("refunded_at") @db.Timestamptz(6)
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
+  order                 Order           @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([orderId], map: "ix_payments_order")
+  @@map("payments")
+}
+
+/// Gateway webhook log; (provider, event_id) makes webhooks idempotent.
+model PaymentWebhookEvent {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider    String
+  eventId     String    @map("event_id")
+  payload     Json
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+
+  @@unique([provider, eventId], map: "uq_webhook_event")
+  @@map("payment_webhook_events")
+}
+
+/// Written by the orders_log_status trigger. The actor comes from SET LOCAL app.current_user_id.
+model OrderStatusEvent {
+  id          BigInt       @id @default(autoincrement())
+  orderId     String       @map("order_id") @db.Uuid
+  fromStatus  OrderStatus? @map("from_status")
+  toStatus    OrderStatus  @map("to_status")
+  actorUserId String?      @map("actor_user_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  actor       User?        @relation(fields: [actorUserId], references: [id], onUpdate: NoAction)
+
+  @@index([orderId, createdAt], map: "ix_status_events_order")
+  @@map("order_status_events")
+}
+
+/// "Call for staff" from dine-in tables.
+model StaffRequest {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId     String    @map("order_id") @db.Uuid
+  tableNumber Int       @map("table_number")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz(6)
+  resolvedBy  String?   @map("resolved_by") @db.Uuid
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  resolver    User?     @relation(fields: [resolvedBy], references: [id], onUpdate: NoAction)
+
+  @@map("staff_requests")
+}
+
+/// The 12 tracked allergens (migration 4_allergens).
+model Allergen {
+  id        Int                @id @default(autoincrement()) @db.SmallInt
+  code      String             @unique
+  name      String
+  menuItems MenuItemAllergen[]
+
+  @@map("allergens")
+}
+
+/// Which allergens a dish contains. Values seeded from dish descriptions: to be confirmed by the kitchen.
+model MenuItemAllergen {
+  menuItemId String   @map("menu_item_id") @db.Uuid
+  allergenId Int      @map("allergen_id") @db.SmallInt
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  allergen   Allergen @relation(fields: [allergenId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([menuItemId, allergenId])
+  @@index([allergenId], map: "ix_menu_item_allergens_allergen")
+  @@map("menu_item_allergens")
+}
+
+/// One row per SMS (sent, failed after retries, or blocked by the daily budget). Numbers masked, codes never stored.
+model SmsLog {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  toMasked          String   @map("to_masked")
+  template          String
+  status            String
+  provider          String
+  providerMessageId String?  @map("provider_message_id")
+  attempts          Int      @default(1) @db.SmallInt
+  error             String?
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt(sort: Desc)], map: "ix_sms_log_created")
+  @@map("sms_log")
+}

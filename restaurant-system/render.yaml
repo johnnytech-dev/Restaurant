@@ -1,0 +1,176 @@
+# Render Blueprint for the API (https://render.com/docs/blueprint-spec).
+# Two services built from apps/api/Dockerfile (build context: the repo root):
+#   studio-cafe-api-staging     deploys automatically after CI passes on main (GitHub Actions calls its deploy hook)
+#   studio-cafe-api-production  deploys only after manual approval in GitHub (environment "production")
+# Render's own auto-deploy is off for both, so nothing ships before CI is green.
+# Every container runs `prisma migrate deploy` before it starts listening (apps/api/scripts/start.mjs), and
+# Render switches traffic only once /health answers, so the old version serves until the new one is healthy.
+# Values marked `sync: false` are secrets: Render asks for them when the Blueprint is created; they are never
+# stored in this file. See docs/ENVIRONMENTS.md for every value.
+
+services:
+  - type: web
+    name: studio-cafe-api-staging
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: starter
+    branch: main
+    autoDeploy: false
+    healthCheckPath: /health
+    numInstances: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL # Neon pooled connection (…-pooler…), sslmode=require
+        sync: false
+      - key: DIRECT_URL # Neon direct connection, used only by migrations
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: RECEIPT_LINK_SECRET
+        sync: false
+      - key: CORS_ORIGIN # e.g. https://staging.studiocafe.com
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: PAYMENT_GATEWAY
+        value: flutterwave
+      - key: PAYMENT_ENV # sandbox on staging, live on production
+        sync: false
+      - key: PAYMENT_PUBLIC_KEY
+        sync: false
+      - key: PAYMENT_SECRET_KEY
+        sync: false
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: PAYMENT_BASE_URL
+        value: https://api.flutterwave.com/v3
+      - key: SMS_PROVIDER
+        value: africastalking
+      - key: SMS_USERNAME
+        sync: false
+      - key: SMS_API_KEY
+        sync: false
+      - key: SMS_SENDER_ID
+        value: StudioCafe
+      - key: SMS_DAILY_LIMIT
+        value: "500"
+      - key: OWNER_EMAIL # daily summary
+        sync: false
+      - key: OWNER_PHONE
+        sync: false
+      - key: EMAIL_PROVIDER
+        sync: false
+      - key: EMAIL_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: STORAGE_PROVIDER # s3: container disks are wiped on every deploy
+        value: s3
+      - key: STORAGE_BUCKET
+        sync: false
+      - key: STORAGE_ENDPOINT
+        sync: false
+      - key: STORAGE_KEY
+        sync: false
+      - key: STORAGE_SECRET
+        sync: false
+      - key: PUBLIC_ASSET_URL
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: SENTRY_ENVIRONMENT
+        sync: false
+      - key: METRICS_TOKEN
+        sync: false
+      - key: REDIS_URL # optional; only needed with more than one instance
+        sync: false
+
+  - type: web
+    name: studio-cafe-api-production
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: standard
+    branch: main
+    autoDeploy: false
+    healthCheckPath: /health
+    numInstances: 1 # more than one needs REDIS_URL (Socket.IO Redis adapter)
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL # Neon pooled connection (…-pooler…), sslmode=require
+        sync: false
+      - key: DIRECT_URL # Neon direct connection, used only by migrations
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: RECEIPT_LINK_SECRET
+        sync: false
+      - key: CORS_ORIGIN # e.g. https://staging.studiocafe.com
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: PAYMENT_GATEWAY
+        value: flutterwave
+      - key: PAYMENT_ENV # sandbox on staging, live on production
+        sync: false
+      - key: PAYMENT_PUBLIC_KEY
+        sync: false
+      - key: PAYMENT_SECRET_KEY
+        sync: false
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: PAYMENT_BASE_URL
+        value: https://api.flutterwave.com/v3
+      - key: SMS_PROVIDER
+        value: africastalking
+      - key: SMS_USERNAME
+        sync: false
+      - key: SMS_API_KEY
+        sync: false
+      - key: SMS_SENDER_ID
+        value: StudioCafe
+      - key: SMS_DAILY_LIMIT
+        value: "500"
+      - key: OWNER_EMAIL # daily summary
+        sync: false
+      - key: OWNER_PHONE
+        sync: false
+      - key: EMAIL_PROVIDER
+        sync: false
+      - key: EMAIL_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: STORAGE_PROVIDER # s3: container disks are wiped on every deploy
+        value: s3
+      - key: STORAGE_BUCKET
+        sync: false
+      - key: STORAGE_ENDPOINT
+        sync: false
+      - key: STORAGE_KEY
+        sync: false
+      - key: STORAGE_SECRET
+        sync: false
+      - key: PUBLIC_ASSET_URL
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: SENTRY_ENVIRONMENT
+        sync: false
+      - key: METRICS_TOKEN
+        sync: false
+      - key: REDIS_URL # optional; only needed with more than one instance
+        sync: false

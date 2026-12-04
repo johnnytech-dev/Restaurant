@@ -1,0 +1,17 @@
+# Weekly dependency updates. Minor and patch updates are grouped to keep the PR count low;
+# security updates are opened immediately by GitHub regardless of this schedule.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 10
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+  - package-ecosystem: docker
+    directory: /apps/api
+    schedule: { interval: weekly, day: monday }

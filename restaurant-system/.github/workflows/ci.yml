@@ -1,0 +1,130 @@
+# Every pull request (and every push to main, through deploy.yml): lint, typecheck, unit tests, API tests
+# against a real Postgres with migrations, both builds, the API Docker image, Playwright end-to-end
+# (mock gateway), the bundle secret scan and npm audit.
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 20
+  # Test-only values: never real secrets.
+  JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-else-000
+  RECEIPT_LINK_SECRET: ci-only-receipt-link-secret-0000000000000000
+  PAYMENT_GATEWAY: mock
+  SMS_PROVIDER: console
+
+jobs:
+  checks:
+    name: Lint, typecheck, unit tests
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run check:brand
+      - run: npm test -w @studio-cafe/shared
+      - run: npm test -w @studio-cafe/web
+
+  api:
+    name: API tests (Postgres + migrations)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: ci, POSTGRES_PASSWORD: ci, POSTGRES_DB: ci }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
+      SQL_TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - name: Apply every migration to an empty database
+        run: npx prisma migrate deploy
+        working-directory: apps/api
+      - name: Schema matches migrations
+        working-directory: apps/api
+        run: |
+          npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+      - run: npm test -w @studio-cafe/api
+      - name: SQL tests (triggers, constraints, stats)
+        run: npm run test:sql -w @studio-cafe/api
+
+  build:
+    name: Build, Docker image, secret scan
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
+      # A production-shaped web build: real API mode, so the bundle scanned is the one that ships.
+      VITE_USE_MOCK_API: 'false'
+      VITE_API_URL: https://api.example.invalid/api
+      VITE_SITE_URL: https://www.example.invalid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - name: Scan the web bundle for secrets
+        run: node scripts/scan-secrets.mjs apps/web/dist
+      - name: CSP hashes match index.html
+        run: node apps/web/scripts/check-csp.mjs
+      - name: Build the API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: false
+          tags: studio-cafe-api:ci
+
+  e2e:
+    name: Playwright (mock gateway)
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - run: npm run test:e2e
+      - name: Upload traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 14
+
+  audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - name: Production dependencies, high or critical
+        run: npm audit --omit=dev --audit-level=high

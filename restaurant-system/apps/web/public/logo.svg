@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 96" role="img" aria-label="Studio Cafe">
+  <title>Studio Cafe</title>
+  <rect width="96" height="96" rx="21" fill="#FFB26B"/>
+  <g transform="scale(0.8)"><g transform="translate(-2 2)"><g fill="none" stroke="#141414" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"><path d="M58 20 C46 26 46 36 58 40 C70 44 70 54 58 58"/><path d="M85 66 h3 a8.5 8.5 0 0 1 0 17 h-3"/><path d="M27 99 H93"/></g><path d="M32 64 H84 V76 A18 18 0 0 1 66 94 H50 A18 18 0 0 1 32 76 Z" fill="#141414"/></g></g>
+  <text x="120" y="63" font-family="'Playfair Display', Georgia, 'Times New Roman', serif" font-weight="600" font-size="50" fill="#141414">Studio Cafe</text>
+</svg>

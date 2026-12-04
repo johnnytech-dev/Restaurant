@@ -1,0 +1,7 @@
+-- OPTIONAL. TEST DATA ONLY. NOT run by migrations.
+-- Renames existing order numbers from the old two-letter prefix to "SC-" so a test database looks
+-- consistent. Do NOT run this on a database with real orders: receipts, SMS and emails customers
+-- already received show the old numbers, and those must keep working.
+--
+-- Run by hand only, e.g. in the Neon SQL editor, after checking you are on a test branch:
+-- UPDATE orders SET public_id = 'SC-' || substring(public_id FROM 4) WHERE public_id ~ '^[A-Z]{2}-[0-9]+$' AND public_id NOT LIKE 'SC-%';

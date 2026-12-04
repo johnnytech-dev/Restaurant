@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%BRAND_NAME% | Seasonal plates, order online</title>
+    <meta name="description" content="Order from %BRAND_NAME% at your table, for pickup or delivery. Seasonal plates, small-batch brews and live order tracking." />
+    <meta name="theme-color" content="#FFB26B" />
+    <link rel="canonical" href="%SITE_URL%/" />
+
+    <!-- Brand icons (replace the files in apps/web/public to use your own logo). -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/logo-mark.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Sharing: Open Graph (WhatsApp, Facebook, LinkedIn) and Twitter/X cards. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="%BRAND_NAME%" />
+    <meta property="og:title" content="%BRAND_NAME% | Seasonal plates, order online" />
+    <meta property="og:description" content="Order at your table, for pickup or delivery. Seasonal plates, small-batch brews and good company." />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:image" content="%SITE_URL%/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="%BRAND_NAME%: seasonal plates, order online" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="%BRAND_NAME% | Seasonal plates, order online" />
+    <meta name="twitter:description" content="Order at your table, for pickup or delivery." />
+    <meta name="twitter:image" content="%SITE_URL%/og-image.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Above-the-fold weights only: Inter 400/500/600/700, Playfair 600/700. display=swap shows the fallback stack at once. -->
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap"
+    />
+    <!-- Non-blocking: the page paints at once in the fallback fonts, then swaps (display=swap). -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" />
+    </noscript>
+  </head>
+  <body>
+    <!-- Static first paint (brand bar) so the screen is never blank while the app loads. React replaces it. -->
+    <div id="root"><div style="height:56px;border-bottom:1px solid #ECE6DF;display:flex;align-items:center;justify-content:center;font:600 18px 'Playfair Display',Georgia,serif;color:#141414;background:#fff">%BRAND_NAME%</div></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

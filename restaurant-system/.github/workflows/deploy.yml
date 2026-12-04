@@ -1,0 +1,59 @@
+# Merge to main: CI, then staging automatically, then production after a manual approval.
+# Order per environment: Vercel build (website + API function; production builds apply Neon migrations first)
+# -> Sentry release + web source maps -> deploy -> wait for /health -> smoke test.
+#
+# Set up once (docs/DEPLOY.md):
+#   GitHub > Settings > Environments: "staging" and "production" (production: Required reviewers).
+#   Secrets in each environment: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID, SENTRY_AUTH_TOKEN, SENTRY_ORG,
+#     SENTRY_PROJECT_WEB. Variables: WEB_URL (https://…; the API is under /api). DIRECT_URL lives in Vercel.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  staging:
+    needs: ci
+    environment: staging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/deploy
+        with:
+          environment: staging
+          web-url: ${{ vars.WEB_URL }}
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          sentry-auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          sentry-org: ${{ secrets.SENTRY_ORG }}
+          sentry-project-web: ${{ secrets.SENTRY_PROJECT_WEB }}
+
+  production:
+    needs: staging
+    environment: production # Required reviewers: the job waits here for a manual approval
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/deploy
+        with:
+          environment: production
+          web-url: ${{ vars.WEB_URL }}
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          sentry-auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          sentry-org: ${{ secrets.SENTRY_ORG }}
+          sentry-project-web: ${{ secrets.SENTRY_PROJECT_WEB }}

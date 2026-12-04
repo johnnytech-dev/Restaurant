@@ -1,0 +1,43 @@
+{
+  "name": "studio-cafe",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Studio Cafe restaurant ordering system (monorepo)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "postinstall": "npm run build -w @studio-cafe/shared",
+    "dev": "concurrently -n api,web -c yellow,cyan \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:web": "npm run dev -w @studio-cafe/web",
+    "dev:api": "npm run dev -w @studio-cafe/api",
+    "build": "npm run build -w @studio-cafe/shared && npm run build -w @studio-cafe/web && npm run build -w @studio-cafe/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "node scripts/check-brand.mjs && npm run test --workspaces --if-present",
+    "db:migrate": "npm run db:migrate -w @studio-cafe/api",
+    "db:seed": "npm run db:seed -w @studio-cafe/api",
+    "db:studio": "npm run db:studio -w @studio-cafe/api",
+    "db:status": "npm run db:status -w @studio-cafe/api",
+    "db:verify": "npm run db:verify -w @studio-cafe/api",
+    "db:baseline": "npm run db:baseline -w @studio-cafe/api",
+    "test:e2e": "npm run test:e2e -w @studio-cafe/web",
+    "check:brand": "node scripts/check-brand.mjs",
+    "lint": "node scripts/lint.mjs && node scripts/check-brand.mjs",
+    "db:migrate:deploy": "npm run db:migrate:deploy -w @studio-cafe/api",
+    "db:seed:prod": "npm run db:seed:prod -w @studio-cafe/api",
+    "smoke": "tsx scripts/smoke.ts",
+    "scan:secrets": "node scripts/scan-secrets.mjs apps/web/dist",
+    "check:csp": "node apps/web/scripts/check-csp.mjs",
+    "integrity": "tsx scripts/integrity.mts",
+    "load:staging": "node scripts/load/load-test.mjs",
+    "vercel-build": "npm run build -w @studio-cafe/shared && npm run build -w @studio-cafe/api && node scripts/vercel-migrate.mjs && VITE_USE_MOCK_API=false VITE_REALTIME=polling APP_ENV=production npm run build -w @studio-cafe/web && node scripts/strip-sourcemaps.mjs apps/web/dist"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5",
+    "typescript": "^5.6.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

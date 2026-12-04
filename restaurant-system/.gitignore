@@ -1,0 +1,44 @@
+# Project ignore rules (the repository root .gitignore adds more; both apply).
+# Never commit secrets: real values live in .env (local) and in Vercel > Settings > Environment Variables.
+
+# Dependencies
+node_modules/
+
+# Environment files and credentials
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*service-account*.json
+.npmrc
+.vercel/
+.claude/settings.local.json
+
+# Build output
+dist/
+dist-e2e/
+*.tsbuildinfo
+
+# Logs
+npm-debug.log*
+*.log
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Playwright
+test-results/
+playwright-report/
+
+# Uploaded menu photos (local image storage)
+apps/api/uploads/

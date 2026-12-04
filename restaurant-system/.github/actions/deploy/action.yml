@@ -1,0 +1,84 @@
+name: Deploy one environment (Vercel)
+description: Build on CI (migrations run in the build for production), Sentry release + source maps, deploy, smoke test.
+
+# The website and the API deploy together as one Vercel project (vercel.json at the repo root: static site from
+# apps/web/dist + the API as the serverless function api/index.mjs). Database migrations run inside the build
+# for production deployments only (scripts/vercel-migrate.mjs).
+
+inputs:
+  environment: { required: true, description: staging or production }
+  web-url: { required: true, description: 'Public site URL, e.g. https://studiocafe.com (the API is under /api)' }
+  vercel-token: { required: true, description: Vercel token }
+  vercel-org-id: { required: true, description: Vercel org id }
+  vercel-project-id: { required: true, description: Vercel project id }
+  sentry-auth-token: { required: false, default: '', description: Sentry auth token (release + source maps) }
+  sentry-org: { required: false, default: '', description: Sentry org slug }
+  sentry-project-web: { required: false, default: '', description: Sentry project slug for the web app }
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with: { node-version: 20, cache: npm }
+    - run: npm ci
+      shell: bash
+
+    - name: Build (Vercel)
+      shell: bash
+      env:
+        VERCEL_TOKEN: ${{ inputs.vercel-token }}
+        VERCEL_ORG_ID: ${{ inputs.vercel-org-id }}
+        VERCEL_PROJECT_ID: ${{ inputs.vercel-project-id }}
+        TARGET: ${{ inputs.environment == 'production' && 'production' || 'preview' }}
+        VITE_SENTRY_RELEASE: ${{ github.sha }}
+        VITE_SENTRY_ENVIRONMENT: ${{ inputs.environment }}
+        KEEP_SOURCEMAPS: '1'
+      run: |
+        npx --yes vercel@latest pull --yes --environment="$TARGET" --token="$VERCEL_TOKEN"
+        npx --yes vercel@latest build $([ "$TARGET" = production ] && echo --prod) --token="$VERCEL_TOKEN"
+        node scripts/scan-secrets.mjs .vercel/output/static
+
+    - name: Sentry release and web source maps
+      if: inputs.sentry-auth-token != ''
+      shell: bash
+      env:
+        SENTRY_AUTH_TOKEN: ${{ inputs.sentry-auth-token }}
+        SENTRY_ORG: ${{ inputs.sentry-org }}
+        SENTRY_PROJECT: ${{ inputs.sentry-project-web }}
+        RELEASE: ${{ github.sha }}
+        ENVIRONMENT: ${{ inputs.environment }}
+      run: |
+        npx --yes @sentry/cli@2 releases new "$RELEASE"
+        npx --yes @sentry/cli@2 releases set-commits "$RELEASE" --auto || true
+        npx --yes @sentry/cli@2 sourcemaps upload --release "$RELEASE" --url-prefix "~/assets" .vercel/output/static/assets
+        npx --yes @sentry/cli@2 releases finalize "$RELEASE"
+        npx --yes @sentry/cli@2 releases deploys "$RELEASE" new -e "$ENVIRONMENT"
+
+    - name: Remove source maps from the public bundle, then deploy
+      shell: bash
+      env:
+        VERCEL_TOKEN: ${{ inputs.vercel-token }}
+        VERCEL_ORG_ID: ${{ inputs.vercel-org-id }}
+        VERCEL_PROJECT_ID: ${{ inputs.vercel-project-id }}
+        TARGET: ${{ inputs.environment == 'production' && 'production' || 'preview' }}
+      run: |
+        find .vercel/output/static -name '*.map' -delete
+        npx --yes vercel@latest deploy --prebuilt $([ "$TARGET" = production ] && echo --prod) --token="$VERCEL_TOKEN"
+
+    - name: Wait until the API is healthy
+      shell: bash
+      env:
+        WEB_URL: ${{ inputs.web-url }}
+      run: |
+        for i in $(seq 1 30); do
+          if curl -fsS "$WEB_URL/health" | grep -q '"db":"up"'; then echo "healthy"; exit 0; fi
+          sleep 10
+        done
+        echo "API did not become healthy in 5 minutes" >&2; exit 1
+
+    - name: Smoke test
+      shell: bash
+      env:
+        API_URL: ${{ inputs.web-url }}
+        WEB_URL: ${{ inputs.web-url }}
+      run: npx tsx scripts/smoke.ts

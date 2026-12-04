@@ -1,0 +1,192 @@
+/*
+ * Fonts are loaded from index.html (<link> with preconnect + preload, display=swap).
+ * Playfair Display: brand name, desktop hero titles, "Order complete", receipt total. Inter: everything else.
+ */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Mirrors src/styles/tokens.ts (checked by tokens.contrast.test.ts). */
+  --color-ink: #141414;
+  --color-ink-soft: #4a4a4a;
+  --color-ink-muted: #767676;
+  --color-page: #ffffff;
+  --color-surface: #faf7f3;
+  --color-fill: #f4efe9;
+  --color-border: #ece6df;
+  --color-border-strong: #d9d0c6;
+  --color-orange-50: #fff5eb;
+  --color-orange-100: #ffe9d4;
+  --color-orange-200: #ffd6ae;
+  --color-orange-400: #ffc17f;
+  --color-orange-500: #ffb26b;
+  --color-orange-600: #f28c38;
+  --color-orange-700: #c2630f;
+  --color-orange-800: #8f4708;
+  --color-success: #1f7a4d;
+  --color-success-bg: #e8f5ee;
+  --color-warning: #9a5b00;
+  --color-warning-bg: #fff4db;
+  --color-danger: #b3261e;
+  --color-danger-bg: #fdecea;
+  --color-info: #2f5d8a;
+  --color-info-bg: #e8f0f8;
+  --color-disabled: #9a948d;
+  --color-disabled-bg: #f4efe9;
+
+  --radius-input: 8px;
+  --radius-button: 12px;
+  --radius-card: 16px;
+  --radius-sheet: 20px;
+
+  --shadow-sm: 0 1px 2px rgba(20, 14, 8, 0.06);
+  --shadow-md: 0 4px 12px rgba(20, 14, 8, 0.08);
+  --shadow-lg: 0 12px 32px rgba(20, 14, 8, 0.12);
+
+  --motion-fast: 150ms;
+  --motion-base: 250ms;
+  --motion-slow: 350ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color-scheme: light;
+}
+
+/* Kitchen display themes (tokens.ts → kitchen). Only the kitchen screen sets these classes. */
+.kitchen-dark {
+  --k-bg: #141414;
+  --k-surface: #1c1a18;
+  --k-card: #24211e;
+  --k-border: #3a3531;
+  --k-text: #f7f1ea;
+  --k-soft: #cfc6bb;
+  color-scheme: dark;
+}
+.kitchen-light {
+  --k-bg: #faf7f3;
+  --k-surface: #ffffff;
+  --k-card: #ffffff;
+  --k-border: #ece6df;
+  --k-text: #141414;
+  --k-soft: #4a4a4a;
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply min-h-dvh bg-page font-sans text-body text-ink antialiased;
+    font-optical-sizing: auto;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  /* Visible focus for every keyboard-focusable element: 2px ink outline with offset. */
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  /* lucide-react icons: 1.75 stroke by default. :where() keeps this overridable by any utility class. */
+  :where(svg.lucide) {
+    stroke-width: 1.75;
+  }
+}
+
+@layer utilities {
+  /* Tabular numbers for prices, totals, timers and order ids. */
+  .tnum,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+  }
+
+/* Receipt ticket: scalloped top and bottom edges (8px half-circles every 16px). Wrap in a drop-shadow, since masks clip box-shadow. */
+  .ticket-edges {
+    -webkit-mask:
+      radial-gradient(circle at 50% 0, transparent 7px, #000 7.5px) top / 16px 51% repeat-x,
+      radial-gradient(circle at 50% 100%, transparent 7px, #000 7.5px) bottom / 16px 51% repeat-x;
+    mask:
+      radial-gradient(circle at 50% 0, transparent 7px, #000 7.5px) top / 16px 51% repeat-x,
+      radial-gradient(circle at 50% 100%, transparent 7px, #000 7.5px) bottom / 16px 51% repeat-x;
+  }
+
+  /* Tiny uppercase label (11-12px). The only place uppercase is allowed. */
+  .eyebrow {
+    @apply text-eyebrow font-semibold uppercase text-ink-soft; /* ink-soft: AA on white and on the warm surfaces */
+  }
+}
+
+/*
+ * Reduced motion: turn off all non-essential animation and transitions.
+ * Elements marked .motion-essential (e.g. loading spinners) keep animating
+ * because they communicate state.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.motion-essential),
+  *:not(.motion-essential)::before,
+  *:not(.motion-essential)::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-shimmer,
+  .animate-skeleton,
+  .toast-progress {
+    animation: none !important;
+  }
+  .animate-shimmer {
+    display: none;
+  }
+}
+
+/* Print (receipt "Download PDF"): white page, ink text, no navigation, no effects. */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #141414 !important;
+  }
+  .animate-shimmer,
+  .toast-progress {
+    display: none !important;
+  }
+  * {
+    box-shadow: none !important;
+  }
+  .ticket-edges {
+    -webkit-mask: none !important;
+    mask: none !important;
+  }
+  .ticket-shadow {
+    filter: none !important;
+  }
+}
+
+/* Toast: the auto-dismiss progress bar (duration is set inline per toast). */
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* SuccessCheck: the checkmark draws itself. */
+@keyframes studio-cafe-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}

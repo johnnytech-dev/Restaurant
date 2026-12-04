@@ -1,0 +1,81 @@
+# Repository-wide ignore rules (apply to every folder, including restaurant-system/).
+# Never commit secrets: real values live in .env files on your machine and in Vercel's environment settings.
+
+# ---- Dependencies ----
+node_modules/
+.pnpm-store/
+.yarn/
+.npm/
+
+# ---- Environment files and credentials ----
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+.envrc
+# Private keys, certificates and keystores
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*.cer
+id_rsa*
+id_ed25519*
+# Cloud / service credentials
+*credentials*.json
+*service-account*.json
+*serviceAccount*.json
+gcloud*.json
+.aws/
+.netrc
+.npmrc
+.yarnrc.yml
+# Local secret notes and backups
+*.secret
+*.secrets
+secrets/
+*.sql.gz
+*.dump
+*.bak
+
+# ---- Hosting / tool state (may hold tokens or project ids) ----
+.vercel/
+.netlify/
+.render/
+.claude/settings.local.json
+
+# ---- Build output and caches ----
+dist/
+dist-e2e/
+build/
+coverage/
+.cache/
+.turbo/
+.vite/
+*.tsbuildinfo
+
+# ---- Tests ----
+test-results/
+playwright-report/
+blob-report/
+
+# ---- Uploads (customer/menu photos stored locally in development) ----
+uploads/
+
+# ---- Logs ----
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ---- Editor / OS ----
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,18 @@
+# Docker build context is the repo root (see apps/api/Dockerfile). Keep it small and secret-free.
+**/node_modules
+**/dist
+**/dist-e2e
+**/coverage
+**/test-results
+**/playwright-report
+**/.vite
+apps/api/uploads
+apps/web/public/images/menu/originals
+.git
+.github
+.env
+.env.*
+!.env.example
+**/*.log
+**/.DS_Store
+docs
