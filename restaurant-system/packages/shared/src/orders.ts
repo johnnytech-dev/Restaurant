@@ -223,6 +223,10 @@ export interface RestaurantInfo {
   cardCheckout?: 'token' | 'hosted';
   /** PAYMENT_ENV=sandbox: real provider in test mode (admin shows a TEST MODE ribbon). */
   paymentTestMode?: boolean;
+  /** Pre-launch mode (PRELAUNCH=true): online payments and SMS are off; customers pay at the counter. */
+  prelaunch?: boolean;
+  /** false = card and mobile money are not offered (pre-launch). */
+  onlinePaymentsEnabled?: boolean;
   /** Pilot (early access): show pilotBannerText as a small dismissible banner. */
   pilotMode?: boolean;
   pilotBannerText?: string;

@@ -177,6 +177,8 @@ export interface SmsResult {
 export async function sendSms(to: string, body: string, template: SmsTemplate = 'OTHER', now: Date = new Date()): Promise<SmsResult> {
   const smsProvider = getProvider();
   const toMasked = maskNumber(to);
+  // Pre-launch without an SMS provider: texts are off (sign-in by phone falls back to email sign-in).
+  if (env.PRELAUNCH && smsProvider.name === 'console' && env.NODE_ENV === 'production') return { ok: false, status: 'FAILED' };
 
   const used = await usedToday(now);
   const cap = template === 'OTP' ? Math.floor(env.SMS_DAILY_LIMIT * OTP_BUDGET_FACTOR) : env.SMS_DAILY_LIMIT;

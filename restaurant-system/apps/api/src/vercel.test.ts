@@ -3,7 +3,7 @@
  * deployment URLs as origins (same domain as the site), and the cron endpoints need CRON_SECRET.
  */
 import request from 'supertest';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./utils/prisma.js', async () => {
   const actual = await vi.importActual<typeof import('./utils/prisma.js')>('./utils/prisma.js');
@@ -19,6 +19,11 @@ beforeAll(async () => {
   delete process.env.CORS_ORIGIN;
   vi.resetModules();
   ({ default: handler, originalUrl } = await import('./vercel.js'));
+});
+
+afterAll(() => {
+  for (const key of ['VERCEL', 'VERCEL_URL', 'VERCEL_PROJECT_PRODUCTION_URL', 'CRON_SECRET', 'WEB_ORIGIN', 'CORS_ORIGIN']) delete process.env[key];
+  vi.resetModules();
 });
 
 describe('Vercel entry', () => {

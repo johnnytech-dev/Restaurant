@@ -30,6 +30,11 @@ export function PilotBanner() {
 
   return (
     <>
+      {info.prelaunch && !info.orderingPaused && (
+        <div role="status" data-testid="prelaunch-banner" className="bg-ink px-5 py-2 text-center text-small text-white print:hidden">
+          We're getting ready to open. Online payment opens soon: for now, please pay at the counter.
+        </div>
+      )}
       {info.orderingPaused && (
         <div role="status" data-testid="ordering-paused" className="flex items-start gap-2 bg-ink px-5 py-3 text-small text-white print:hidden">
           <PauseCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />

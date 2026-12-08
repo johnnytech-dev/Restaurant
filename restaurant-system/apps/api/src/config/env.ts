@@ -72,6 +72,12 @@ const EnvSchema = z.object({
   PAYMENT_WEBHOOK_SECRET: z.string().min(16).default('dev-only-webhook-secret-change-me'),
   /** Which card / mobile money gateway to use: "mock" (development, tests) or "flutterwave". */
   PAYMENT_GATEWAY: z.enum(['mock', 'flutterwave']).default('mock'),
+  /**
+   * Pre-launch mode: run in production before the payment and SMS accounts exist. Online payments (card, mobile
+   * money) are switched off (customers pay at the counter), SMS is off, and the site and admin say so. The
+   * provider checks below are skipped; secrets, database and https checks still apply.
+   */
+  PRELAUNCH: z.preprocess((v) => v === 'true' || v === '1' || v === true, z.boolean()).default(false),
   /** "sandbox" (test keys, TEST MODE ribbon in the admin) or "live". */
   PAYMENT_ENV: z.enum(['sandbox', 'live']).default('sandbox'),
   /** Provider keys (Flutterwave: FLWPUBK… and FLWSECK…; test keys contain _TEST). Server only. */
@@ -158,19 +164,21 @@ export function productionProblems(e: z.infer<typeof EnvSchema>): string[] {
   };
   secret('JWT_SECRET', e.JWT_SECRET);
   secret('RECEIPT_LINK_SECRET', e.RECEIPT_LINK_SECRET);
-  secret('PAYMENT_WEBHOOK_SECRET', e.PAYMENT_WEBHOOK_SECRET);
+  if (!e.PRELAUNCH) secret('PAYMENT_WEBHOOK_SECRET', e.PAYMENT_WEBHOOK_SECRET);
   if (e.METRICS_TOKEN !== undefined) secret('METRICS_TOKEN', e.METRICS_TOKEN);
   if (e.CRON_SECRET !== undefined) secret('CRON_SECRET', e.CRON_SECRET);
-  if (e.VERCEL && e.STORAGE_PROVIDER === 'local') problems.push('STORAGE_PROVIDER=local does not work on Vercel (read-only disk); use s3 (Cloudflare R2, S3, Supabase Storage)');
+  if (e.VERCEL && e.STORAGE_PROVIDER === 'local' && !e.PRELAUNCH) problems.push('STORAGE_PROVIDER=local does not work on Vercel (read-only disk); use s3 (Cloudflare R2, S3, Supabase Storage)');
   if (e.JWT_SECRET && e.JWT_SECRET === e.RECEIPT_LINK_SECRET) problems.push('JWT_SECRET and RECEIPT_LINK_SECRET must be different');
 
-  if (e.PAYMENT_GATEWAY === 'mock') problems.push('PAYMENT_GATEWAY=mock is for development; use flutterwave');
+  if (e.PRELAUNCH) {
+    // Pre-launch: no online payments and no SMS, so their providers are not needed yet.
+  } else if (e.PAYMENT_GATEWAY === 'mock') problems.push('PAYMENT_GATEWAY=mock is for development; use flutterwave (or set PRELAUNCH=true until your accounts are ready)');
   else {
     for (const name of missingPaymentKeys(e).filter((k) => k !== 'PAYMENT_WEBHOOK_SECRET')) problems.push(`${name} is missing`);
     if (e.PAYMENT_SECRET_KEY && PLACEHOLDER.test(e.PAYMENT_SECRET_KEY)) problems.push('PAYMENT_SECRET_KEY is a placeholder value');
     if (e.PAYMENT_ENV === 'live' && /_TEST/.test(e.PAYMENT_SECRET_KEY ?? '')) problems.push('PAYMENT_ENV=live but PAYMENT_SECRET_KEY is a test key');
   }
-  if (e.SMS_PROVIDER === 'console') problems.push('SMS_PROVIDER=console is for development; use africastalking');
+  if (e.SMS_PROVIDER === 'console' && !e.PRELAUNCH) problems.push('SMS_PROVIDER=console is for development; use africastalking (or set PRELAUNCH=true until your accounts are ready)');
   if (e.SMS_PROVIDER === 'twilio') problems.push('SMS_PROVIDER=twilio is not implemented; use africastalking');
   if (e.SMS_PROVIDER === 'africastalking') {
     if (!e.SMS_USERNAME) problems.push('SMS_USERNAME is missing');

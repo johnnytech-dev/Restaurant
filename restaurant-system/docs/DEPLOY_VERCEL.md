@@ -27,6 +27,35 @@ The whole app runs as **one Vercel project**, built from the **`restaurant-syste
   - output: `apps/web/dist`
 - **Node.js Version:** 20.x (or 22.x).
 
+## 2a. Quick start: pre-launch mode (before your payment and SMS accounts exist)
+
+Set **`PRELAUNCH=true`** to launch the site now and add the providers later. In pre-launch mode:
+
+- **Payments:** card and mobile money are **off**. Customers choose **Pay at the counter**, so nobody gets a fake "paid" order. Delivery can't be paid yet, so switch delivery off in Admin > Settings.
+- **SMS is off:** phone sign-in shows "We couldn't send the code. Try again or use email sign-in." Guests can still order at a table, and staff sign in by email.
+- **Labels:** the site shows "Online payment opens soon", and the admin shows a **PRE-LAUNCH MODE** ribbon.
+- **Photos:** uploads need object storage (`STORAGE_PROVIDER=s3`). Until then, the menu keeps its current photos.
+
+**Minimum variables for Production in pre-launch mode:**
+
+| Variable | Value |
+| --- | --- |
+| `PRELAUNCH` | `true` |
+| `DATABASE_URL` | Neon **pooled** connection string (`…-pooler…`, ending in `?sslmode=require`) |
+| `DIRECT_URL` | Neon **direct** connection string (ending in `?sslmode=require`) |
+| `JWT_SECRET` | 48 random characters |
+| `RECEIPT_LINK_SECRET` | 48 different random characters |
+| `CRON_SECRET` | 32+ random characters |
+| `NODEJS_HELPERS` | `0` |
+
+To make a random value, run this once for each secret:
+
+```sh
+node -e "console.log(require('crypto').randomBytes(36).toString('base64'))"
+```
+
+**When your Flutterwave and Africa's Talking accounts are ready:** add their variables (table below), set `PRELAUNCH=false`, and redeploy.
+
 ## 2. Environment variables (Settings > Environment Variables)
 
 Add these for **Production**. Use the same names, with test keys, for **Preview** if you use preview deployments.

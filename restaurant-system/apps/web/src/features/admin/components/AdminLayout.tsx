@@ -193,6 +193,11 @@ export function AdminLayout() {
       )}
 
       <main className="min-w-0 flex-1">
+        {info?.prelaunch && (
+          <div role="status" data-testid="prelaunch-ribbon" className="bg-ink px-4 py-1.5 text-center text-xs font-semibold tracking-wide text-white">
+            PRE-LAUNCH MODE · online payments and SMS are off (set PRELAUNCH=false once the accounts are ready)
+          </div>
+        )}
         {info?.paymentTestMode && (
           <div role="status" data-testid="test-mode-ribbon" className="bg-ink px-4 py-1.5 text-center text-xs font-semibold tracking-wide text-white">
             TEST MODE · payments use sandbox keys, no real money moves

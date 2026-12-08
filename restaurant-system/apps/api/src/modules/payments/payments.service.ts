@@ -98,6 +98,11 @@ export async function payOrder(viewer: Viewer, ref: string, request: PayRequest,
   const actor = viewer.userId ?? null;
   const gateway = getGateway();
 
+  // Pre-launch: no online payments yet (no provider account); pay at the counter or cash on delivery.
+  if (env.PRELAUNCH && (request.provider === 'CARD' || request.provider === 'MOBILE_MONEY')) {
+    throw new HttpError(400, 'Online payment opens soon. Please choose pay at the counter.', 'ONLINE_PAYMENT_UNAVAILABLE');
+  }
+
   try {
     if (request.provider === 'CARD') {
       if (gateway.cardFlow === 'hosted') {
@@ -465,4 +470,9 @@ export async function markPaymentRefunded(paymentId: string, reason: string, now
 }
 
 /** For GET /restaurant and the admin ribbon. */
-export const paymentMode = () => ({ cardCheckout: getGateway().cardFlow, paymentTestMode: env.PAYMENT_ENV === 'sandbox' });
+export const paymentMode = () => ({
+  cardCheckout: getGateway().cardFlow,
+  paymentTestMode: env.PAYMENT_ENV === 'sandbox' && !env.PRELAUNCH,
+  prelaunch: env.PRELAUNCH,
+  onlinePaymentsEnabled: !env.PRELAUNCH,
+});

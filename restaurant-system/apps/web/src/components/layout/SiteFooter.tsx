@@ -258,7 +258,7 @@ export function SiteFooter({ className, info: given, bottomSpace = false, previe
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {methods.length > 0 && (
               <p className="text-xs text-ink-soft" data-testid="footer-payments">
-                We accept {listText(methods)}
+                {info?.onlinePaymentsEnabled === false ? 'Pay at the counter · online payment opens soon' : `We accept ${listText(methods)}`}
               </p>
             )}
             {!preview && <LanguageSwitcher className="-mr-3" />}

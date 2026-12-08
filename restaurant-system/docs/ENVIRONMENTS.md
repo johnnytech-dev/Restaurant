@@ -27,6 +27,7 @@ Three environments. Each one has its own Neon branch, its own secrets and its ow
 | `RECEIPT_LINK_SECRET` | derived | random 48+ | random 48+ | Signs receipt links. |
 | `CORS_ORIGIN` | `http://localhost:5173` | `https://staging.studiocafe.com` | `https://studiocafe.com` | Comma-separated. The CSRF origin check uses the same list. |
 | `WEB_ORIGIN` | `http://localhost:5173` | `https://staging.studiocafe.com` | `https://studiocafe.com` | Links in SMS and email, and the payment return URL. Must be https in production. |
+| `PRELAUNCH` | unset | `true` until accounts exist | `false` once live | Online payments and SMS off; pay at counter. |
 | `PAYMENT_GATEWAY` | `mock` | `flutterwave` | `flutterwave` | `mock` is refused in production. |
 | `PAYMENT_ENV` | `sandbox` | `sandbox` | `live` | Sandbox shows the TEST MODE ribbon in the admin. |
 | `PAYMENT_PUBLIC_KEY` / `PAYMENT_SECRET_KEY` | unset | Flutterwave **test** keys | Flutterwave **live** keys | Live refuses test keys. |

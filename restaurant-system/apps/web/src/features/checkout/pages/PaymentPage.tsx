@@ -185,6 +185,8 @@ export default function PaymentPage() {
   const [authorizationUrl, setAuthorizationUrl] = useState<string | null>(null);
   // Hosted checkout (Flutterwave): no card form here; the card is typed on the provider's page.
   const hostedCard = info?.cardCheckout === 'hosted';
+  // Pre-launch (no payment provider yet): only pay at the counter / cash on delivery.
+  const onlinePayments = info?.onlinePaymentsEnabled !== false;
   const [success, setSuccess] = useState(false);
   const secondsLeft = useCountdown(waitingSince ? waitingSince + APPROVAL_WINDOW_MS : 0);
 
@@ -409,6 +411,15 @@ export default function PaymentPage() {
 
               <fieldset className="space-y-3" disabled={processing}>
                 <legend className="mb-3 text-h3 font-semibold text-ink">{t('paymentPage.paymentMethod')}</legend>
+                {!onlinePayments && (
+                  <p role="note" data-testid="online-payments-off" className="rounded-card border border-border bg-surface px-4 py-3 text-small text-ink">
+                    {counterAllowed
+                      ? 'Online payment (card and mobile money) opens soon. For now, please pay at the counter.'
+                      : 'Online payment opens soon. Delivery orders can’t be paid yet: please choose pickup or dine-in.'}
+                  </p>
+                )}
+                {onlinePayments && (
+                <>
                 <MethodCard method="CARD" selected={method === 'CARD'} onSelect={() => setMethod('CARD')} icon={CreditCard} title={t('paymentPage.card')} hint={t('paymentPage.visaOrMastercard')} badges={['Visa', 'Mastercard']}>
                   {hostedCard ? (
                     <p className="flex items-start gap-2 text-small text-ink-soft" data-testid="hosted-card-note">
@@ -451,6 +462,8 @@ export default function PaymentPage() {
                     />
                   </div>
                 </MethodCard>
+                </>
+                )}
                 {counterAllowed && (
                   <MethodCard
                     method="PAY_AT_COUNTER"
