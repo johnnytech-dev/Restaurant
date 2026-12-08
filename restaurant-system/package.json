@@ -2,6 +2,7 @@
   "name": "studio-cafe",
   "private": true,
   "version": "0.1.0",
+  "type": "module",
   "description": "Studio Cafe restaurant ordering system (monorepo)",
   "workspaces": [
     "packages/*",
