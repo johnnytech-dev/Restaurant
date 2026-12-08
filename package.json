@@ -8,7 +8,7 @@
     "dev": "npm run dev --prefix restaurant-system",
     "dev:web": "npm run dev:web --prefix restaurant-system",
     "dev:api": "npm run dev:api --prefix restaurant-system",
-    "build": "npm run build --prefix restaurant-system",
+    "build": "node -e \"if(process.env.VERCEL){console.error('Vercel is building from the repository root: set Settings > Build and Deployment > Root Directory to restaurant-system, then redeploy.');process.exit(1)}\" && npm run build --prefix restaurant-system",
     "typecheck": "npm run typecheck --prefix restaurant-system",
     "test": "npm run test --prefix restaurant-system",
     "db:migrate": "npm run db:migrate --prefix restaurant-system",

@@ -1,6 +1,6 @@
 # Deploying on Vercel (website + API in one project)
 
-The whole app runs as **one Vercel project**, built from the **repository root**:
+The whole app runs as **one Vercel project**, built from the **`restaurant-system` folder** (in this GitHub repository the project sits in that sub-folder):
 
 - **Website:** the static site from `apps/web/dist`.
 - **API:** the Express API runs as one serverless function, `api/index.mjs`, under the same domain (`/api/*`, `/health`). Sharing the domain means no CORS setup, and the guest cookie works.
@@ -19,7 +19,7 @@ The whole app runs as **one Vercel project**, built from the **repository root**
 
 **General > Build & Development Settings**
 
-- **Root Directory: leave EMPTY** (the repository root). If it says `apps/web`, clear it and save. Building from a folder without these settings is what caused the blank page or 404.
+- **Root Directory: `restaurant-system`** (Settings > Build and Deployment > Root Directory > Edit, pick the `restaurant-system` folder, Save). That folder holds `vercel.json` and the `api/` function. Building from the repository root fails with "`npm run build` exited with 127" (or a message telling you to set this), and building from `apps/web` gives a blank page or 404.
 - **Framework Preset:** Other.
 - **Build Command, Output Directory, Install Command:** leave the **Override** switches **off**; `vercel.json` sets them:
   - install: `npm ci`
@@ -110,9 +110,10 @@ On the **Pro** plan you can instead change the tick schedule in `vercel.json` to
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Blank page or 404 on every page | Root Directory set to a sub-folder, or old output settings | Root Directory **empty**, overrides off (step 1), redeploy |
+| Build fails in seconds: `npm run build` exited with 127, or "Vercel is building from the repository root" | Root Directory is the repository root | Root Directory **`restaurant-system`** (step 1), redeploy |
+| Blank page or 404 on every page | Root Directory set to `restaurant-system/apps/web`, or old output settings | Root Directory **`restaurant-system`**, overrides off (step 1), redeploy |
 | Build fails: `Refusing a production build: VITE_SITE_URL…` | No production domain yet (first deploy of a new project) | Set `VITE_SITE_URL=https://<project>.vercel.app` and redeploy |
-| Build fails: `[migrate] DIRECT_URL is not set` | Missing variable for Production | Add `DIRECT_URL` (step 2) |
+| Build log: `[migrate] WARNING: … not set` | Database variables missing for Production | Add `DATABASE_URL` and `DIRECT_URL` (step 2), redeploy |
 | `/health` returns 500 and the logs say `The API will not start in production…` | Required variables missing | Add the ones listed in the log |
 | `/health` says `db: down` once, then works | Neon was asleep (auto-suspend) | Normal after idle time; it wakes within seconds |
 | Menu photos fail to upload | Local storage on Vercel | `STORAGE_PROVIDER=s3` + bucket variables |

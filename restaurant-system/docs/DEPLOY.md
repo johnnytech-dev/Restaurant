@@ -47,7 +47,7 @@ browser ──https──> studiocafe.com (Vercel: static SPA, CSP, cache header
 ### 3. Vercel (website)
 
 1. **Add New > Project** from this repository.
-   - Root Directory: empty (repo root). Framework: Other. The root `vercel.json` sets the install command, build command and output. For a website-only project, set `VITE_API_URL` to the Render API and remove the `api/` function rewrites.
+   - Root Directory: `restaurant-system`. Framework: Other. The root `vercel.json` sets the install command, build command and output. For a website-only project, set `VITE_API_URL` to the Render API and remove the `api/` function rewrites.
 2. **Environment variables:**
    - Production: `APP_ENV=production`, `VITE_USE_MOCK_API=false`, `VITE_API_URL=https://api.studiocafe.com/api`, `VITE_SITE_URL=https://studiocafe.com`, `VITE_SENTRY_DSN`, `VITE_ANALYTICS_*`.
    - Preview: the same, with the staging URLs.
