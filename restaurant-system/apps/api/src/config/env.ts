@@ -137,6 +137,8 @@ const parsed = EnvSchema.safeParse(process.env);
 if (!parsed.success) {
   console.error('Invalid environment variables:', parsed.error.flatten().fieldErrors);
   console.error('Copy the missing ones from .env.example into .env in the repo root.');
+  // Serverless (Vercel): throw so the function wrapper (api/index.mjs) can report it; a server process exits.
+  if (process.env.VERCEL) throw new Error(`Invalid environment variables: ${JSON.stringify(parsed.error.flatten().fieldErrors)}`);
   process.exit(1);
 }
 
@@ -206,7 +208,9 @@ export function productionProblems(e: z.infer<typeof EnvSchema>): string[] {
 if (parsed.data.NODE_ENV === 'production') {
   const problems = productionProblems(parsed.data);
   if (problems.length) {
-    console.error(['The API will not start in production. Fix these environment variables:', ...problems.map((p) => `  - ${p}`), 'See docs/ENVIRONMENTS.md.'].join('\n'));
+    const message = ['The API will not start in production. Fix these environment variables:', ...problems.map((p) => `  - ${p}`), 'See docs/ENVIRONMENTS.md.'].join('\n');
+    console.error(message);
+    if (parsed.data.VERCEL) throw new Error(message);
     process.exit(1);
   }
 }
