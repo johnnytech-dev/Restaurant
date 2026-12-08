@@ -46,7 +46,8 @@ async function main() {
   // 3. Restaurant and menu
   const info = await get(`${API}/api/restaurant`);
   check('GET /api/restaurant', info.res.status === 200 && typeof info.json?.name === 'string');
-  check('Payments not in mock mode', info.json?.cardCheckout === 'hosted', String(info.json?.cardCheckout));
+  if (info.json?.prelaunch) check('Pre-launch: online payments are off (pay at counter)', info.json?.onlinePaymentsEnabled === false);
+  else check('Payments not in mock mode', info.json?.cardCheckout === 'hosted', String(info.json?.cardCheckout));
   const menu = await get(`${API}/api/menu/items`);
   const items = Array.isArray(menu.json) ? (menu.json as { id: string; isAvailable: boolean; hasOptions: boolean }[]) : ((menu.json?.items as { id: string; isAvailable: boolean; hasOptions: boolean }[]) ?? []);
   check('GET /api/menu/items has dishes', menu.res.status === 200 && items.length > 0, `${items.length} items`);
