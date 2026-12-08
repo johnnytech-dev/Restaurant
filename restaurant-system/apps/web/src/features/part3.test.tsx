@@ -75,6 +75,21 @@ describe('service worker caching rules', () => {
     expect(isCacheable(res({ 'cache-control': 'private, no-store' }))).toBe(false);
     expect(isCacheable(res({ 'cache-control': 'no-store' }))).toBe(false);
     expect(isCacheable(res({}, false))).toBe(false);
+    // Cross-origin responses: only in the font cache.
+    expect(isCacheable({ ok: true, type: 'cors', headers: new Headers() })).toBe(false);
+    expect(isCacheable({ ok: true, type: 'cors', headers: new Headers() }, true)).toBe(true);
+    expect(isCacheable({ ok: false, type: 'opaque', headers: new Headers() })).toBe(false);
+    expect(isCacheable({ ok: false, type: 'opaque', headers: new Headers() }, true)).toBe(true);
+  });
+
+  it('fonts are kept (stale-while-revalidate); file URLs and /api never fall back to the app shell', () => {
+    expect(get('https://fonts.googleapis.com/css2?family=Inter')).toBe('font');
+    expect(get('https://fonts.gstatic.com/s/inter/v13/a.woff2')).toBe('font');
+    expect(get('/menu', { mode: 'navigate' })).toBe('app-shell');
+    expect(get('/menu?table=04', { mode: 'navigate' })).toBe('app-shell');
+    expect(get('/report.pdf', { mode: 'navigate' })).toBe('network-only');
+    expect(get('/api/orders', { mode: 'navigate' })).toBe('network-only');
+    for (const url of ['/admin', '/kitchen', '/rider', '/cart', '/orders/SC-8001']) expect(get(url, { mode: 'navigate' }), url).toBe('app-shell'); // static index.html only, no data
   });
 
   it('the worker itself: private API calls are left to the network and nothing is stored', async () => {
@@ -327,7 +342,7 @@ describe('install prompt', () => {
     window.localStorage.setItem(COMPLETED_KEY, '1');
     usePwaStore.setState({ installEvent: { prompt: async () => undefined, userChoice: Promise.resolve({ outcome: 'accepted' }) } as never });
     render(<InstallCard />);
-    expect(screen.getByRole('heading', { name: `Add ${BRAND.name} to your home screen` })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: `Install ${BRAND.name} for faster ordering` })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Not now' }));
     expect(screen.queryByTestId('install-card')).toBeNull();
     const dismissedAt = Number(window.localStorage.getItem(DISMISSED_KEY));

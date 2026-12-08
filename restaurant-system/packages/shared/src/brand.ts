@@ -6,8 +6,10 @@
 export const BRAND = {
   /** Shown everywhere the restaurant is named (the live name comes from restaurant_settings.name). */
   name: 'Studio Cafe',
-  /** Home-screen label (manifest short_name). */
+  /** Short label for the guest account and password rules. */
   shortName: 'Studio',
+  /** Installed-app label under the home-screen icon (manifest short_name, at most 12 characters). */
+  appName: 'Studio Cafe',
   /** Letters in the logo tile. */
   monogram: 'SC',
   /** URLs, cache names, storage keys: "studio-cafe". */

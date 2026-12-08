@@ -4,9 +4,26 @@
  */
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, type To } from 'react-router-dom';
+import { Link, useLocation, useNavigate, type To } from 'react-router-dom';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { cn } from '@/lib/cn';
+import { paths } from '@/lib/paths';
+import { isStandalone } from '@/pwa/pwa';
+
+/** Bottom-nav tabs: top-level screens that need no back arrow. */
+const TAB_PATHS = new Set<string>(['/', paths.menu, paths.cart, paths.orders]);
+
+/**
+ * The installed app (standalone) has no browser back button on iOS. On screens without their own
+ * back arrow, show one that goes back in the app's history, if there is any.
+ */
+function useStandaloneBack(): (() => void) | null {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+  if (!isStandalone() || idx < 1 || TAB_PATHS.has(pathname)) return null;
+  return () => navigate(-1);
+}
 
 export interface TopBarProps {
   title?: ReactNode;
@@ -36,6 +53,7 @@ function useScrolled(): boolean {
 
 export function TopBar({ title, backTo, backState, backLabel = 'Go back', right, className }: TopBarProps) {
   const scrolled = useScrolled();
+  const standaloneBack = useStandaloneBack();
   return (
     <header
       className={cn(
@@ -56,7 +74,18 @@ export function TopBar({ title, backTo, backState, backLabel = 'Go back', right,
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </Link>
         ) : (
-          <span className="flex">
+          <span className="flex items-center">
+            {standaloneBack && (
+              <button
+                type="button"
+                onClick={standaloneBack}
+                aria-label={backLabel}
+                data-testid="standalone-back"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors duration-fast ease-brand [@media(hover:hover)]:hover:bg-fill"
+              >
+                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
             <LanguageSwitcher compact />
           </span>
         )}

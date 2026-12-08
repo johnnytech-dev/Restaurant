@@ -190,3 +190,12 @@
     stroke-dashoffset: 0;
   }
 }
+
+/* Installed app (standalone, see manifest.webmanifest): in landscape the page keeps clear of the notch
+   (viewport-fit=cover). Pull-to-refresh stays on for diners; the kitchen screen turns it off itself. */
+@media (display-mode: standalone) {
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}

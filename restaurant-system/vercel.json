@@ -106,8 +106,12 @@
       "source": "/manifest.webmanifest",
       "headers": [
         {
+          "key": "Content-Type",
+          "value": "application/manifest+json"
+        },
+        {
           "key": "Cache-Control",
-          "value": "no-cache"
+          "value": "public, max-age=0, must-revalidate"
         }
       ]
     },

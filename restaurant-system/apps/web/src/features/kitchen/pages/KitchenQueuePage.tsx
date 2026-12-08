@@ -121,6 +121,16 @@ export default function KitchenQueuePage() {
   const audioRef = useRef(audioOn);
   audioRef.current = audioOn;
 
+  // Kitchen tablet: no pull-to-refresh or rubber-band bounce while staff swipe through the board.
+  useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.style.overscrollBehavior;
+    root.style.overscrollBehavior = 'none';
+    return () => {
+      root.style.overscrollBehavior = previous;
+    };
+  }, []);
+
   const { board, setBoard, error, offline, connection, refresh } = useKitchenOrders(() => {
     if (audioRef.current) chime();
   });

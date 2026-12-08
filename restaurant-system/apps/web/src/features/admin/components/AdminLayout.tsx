@@ -31,6 +31,7 @@ import { USE_MOCK_API } from '@/lib/config';
 import { paths } from '@/lib/paths';
 import { Seo } from '@/lib/seo';
 import { useRestaurantInfo } from '@/features/restaurant/restaurantService';
+import { InstallPrompt } from '@/components/pwa/InstallPrompt';
 
 import { BRAND } from '@studio-cafe/shared';
 type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean };
@@ -140,6 +141,13 @@ function DesktopHeader() {
             <Link role="menuitem" to={paths.menu} className="flex min-h-[40px] items-center px-3 text-sm text-ink hover:bg-fill" onClick={() => setOpen(false)}>
               View the website
             </Link>
+            <InstallPrompt
+              source="account"
+              role="menuitem"
+              variant="ghost"
+              className="min-h-[40px] w-full justify-start rounded-none px-3 text-sm font-normal"
+              onDone={() => setOpen(false)}
+            />
             <button
               role="menuitem"
               type="button"

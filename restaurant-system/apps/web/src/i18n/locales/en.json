@@ -120,7 +120,7 @@
   "forgotPasswordPage.resetPassword": "Reset password",
   "fulfillmentSelector.howDoYouWantYour": "How do you want your order?",
   "fulfillmentSelector.weLlBringItTo": "We'll bring it to your table.",
-  "installCard.addBrandNameToYour": "Add {{brand}} to your home screen",
+  "installCard.addBrandNameToYour": "Install {{brand}} for faster ordering",
   "installCard.addToHomeScreen": "Add to home screen",
   "installCard.addToHomeScreen2": "Add to Home Screen",
   "installCard.notNow": "Not now",
@@ -392,5 +392,7 @@
   "verifyOtpPage.timeLeft": "Time left: ",
   "verifyOtpPage.verifyCode": "Verify code",
   "verifyOtpPage.weSentA": "We sent a ",
-  "verifyOtpPage.yourNumberEndingIn": "your number ending in "
+  "verifyOtpPage.yourNumberEndingIn": "your number ending in ",
+  "installPrompt.installApp": "Install app",
+  "installPrompt.iosSteps": "Tap Share, then Add to Home Screen."
 }

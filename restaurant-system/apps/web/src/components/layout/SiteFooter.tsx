@@ -18,6 +18,7 @@ import { cn } from '@/lib/cn';
 import { configuredMapsHref, formatPhoneDisplay, hoursText, mailtoHref, openStatus, publicAddress, telHref, whatsappGreeting, whatsappHref } from '@/lib/contact';
 import { paths } from '@/lib/paths';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { InstallPrompt } from '@/components/pwa/InstallPrompt';
 
 /** TikTok has no Lucide icon; a simple line glyph in the same style. */
 function TikTokIcon({ className }: { className?: string }) {
@@ -261,6 +262,7 @@ export function SiteFooter({ className, info: given, bottomSpace = false, previe
                 {info?.onlinePaymentsEnabled === false ? 'Pay at the counter · online payment opens soon' : `We accept ${listText(methods)}`}
               </p>
             )}
+            {!preview && <InstallPrompt source="footer" variant="ghost" className="-ml-3 sm:ml-0" />}
             {!preview && <LanguageSwitcher className="-mr-3" />}
           </div>
         </div>

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import type { Plugin } from 'vite';
 
-const PUBLIC_SHELL = ['/manifest.webmanifest', '/favicon.ico', '/favicon-32.png', '/icon-192.png', '/icon-512.png', '/logo-mark.svg', '/logo.svg'];
+const PUBLIC_SHELL = ['/manifest.webmanifest', '/offline.html', '/offline.css', '/icon-maskable-512.png', '/apple-touch-icon.png', '/favicon.ico', '/favicon-32.png', '/icon-192.png', '/icon-512.png', '/logo-mark.svg', '/logo.svg'];
 const SKIP = /\.(map|txt|xml)$|^sw\.js$/;
 
 export function pwaPlugin(): Plugin {

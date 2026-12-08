@@ -58,7 +58,7 @@ if (existsSync(sharedBrand)) {
   const { BRAND } = await import(`file://${sharedBrand.replace(/\\/g, '/')}`);
   const manifest = JSON.parse(readFileSync(path.join(root, 'apps/web/public/manifest.webmanifest'), 'utf8'));
   if (manifest.name !== BRAND.name) problems.push(`apps/web/public/manifest.webmanifest  name "${manifest.name}" is not BRAND.name "${BRAND.name}"`);
-  if (manifest.short_name !== BRAND.shortName) problems.push(`apps/web/public/manifest.webmanifest  short_name "${manifest.short_name}" is not BRAND.shortName "${BRAND.shortName}"`);
+  if (manifest.short_name !== BRAND.appName) problems.push(`apps/web/public/manifest.webmanifest  short_name "${manifest.short_name}" is not BRAND.appName "${BRAND.appName}"`);
   for (const svg of ['logo.svg', 'logo-mark.svg']) {
     const text = readFileSync(path.join(root, 'apps/web/public', svg), 'utf8');
     // The mark is the coffee-cup artwork (scripts/make-brand.mjs); its title must name the brand.

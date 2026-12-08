@@ -22,6 +22,11 @@ export const ANALYTICS_EVENTS = {
   rating_submitted: ['rating'],
   reorder_clicked: ['added', 'skipped'],
   qr_table_scanned: ['table'],
+  /** Installable app: the browser's install dialog was shown (source: card, footer, account). */
+  pwa_install_prompted: ['source'],
+  pwa_installed: [],
+  /** The install card was closed, or the browser dialog was cancelled. */
+  pwa_install_dismissed: ['source'],
 } as const;
 export type AnalyticsEvent = keyof typeof ANALYTICS_EVENTS;
 type Props = Record<string, string | number | boolean>;

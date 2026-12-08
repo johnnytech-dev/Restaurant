@@ -8,9 +8,16 @@
  * - Menu photos: stale-while-revalidate.
  * - Page navigations: the app shell (index.html) from the precache when the network is down. The shell
  *   is the same static file for every route and holds no customer data.
- * - Build assets (JS, CSS, fonts, icons): precached, cache-first.
+ * - Google Fonts (stylesheet and font files): stale-while-revalidate in a small font cache.
+ * - Page navigations: never for /api/* or file URLs (those go straight to the network).
+ * - Build assets (JS, CSS, icons): precached, cache-first.
  */
-export type Strategy = 'network-only' | 'network-first' | 'stale-while-revalidate' | 'app-shell' | 'cache-first';
+export type Strategy = 'network-only' | 'network-first' | 'stale-while-revalidate' | 'font' | 'app-shell' | 'cache-first';
+
+/** Font hosts the page loads from (index.html); the only other origins whose responses are kept. */
+export const FONT_ORIGINS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
+/** A last path segment with an extension ("/report.pdf", "/robots.txt") is a file, not an app route. */
+const FILE_PATH = /\/[^/]+\.[a-z0-9]{1,8}$/i;
 
 export interface RequestInfo {
   method: string;
@@ -35,7 +42,7 @@ export function strategyFor(req: RequestInfo, origin: string): Strategy {
   } catch {
     return 'network-only';
   }
-  if (url.origin !== origin) return 'network-only';
+  if (url.origin !== origin) return FONT_ORIGINS.includes(url.origin) ? 'font' : 'network-only';
   const path = url.pathname;
   if (url.searchParams.has('token')) return path.startsWith('/api/') || req.mode !== 'navigate' ? 'network-only' : 'app-shell';
   if (path.startsWith('/socket.io')) return 'network-only';
@@ -44,14 +51,19 @@ export function strategyFor(req: RequestInfo, origin: string): Strategy {
     if (PRIVATE_API.test(path)) return 'network-only';
     return PUBLIC_API.test(path) ? 'network-first' : 'network-only';
   }
-  if (req.mode === 'navigate') return 'app-shell';
+  if (req.mode === 'navigate') return FILE_PATH.test(path) ? 'network-only' : 'app-shell';
   if (path === '/sw.js' || path === '/robots.txt' || path === '/sitemap.xml') return 'network-only';
   return 'cache-first';
 }
 
-/** A response we're willing to store: OK, same-origin/basic, and not marked private or no-store. */
-export function isCacheable(res: { ok: boolean; type?: string; headers: { get(name: string): string | null } }): boolean {
-  if (!res.ok || (res.type && res.type !== 'basic' && res.type !== 'default')) return false;
+/**
+ * A response we're willing to store: OK, same-origin/basic, and not marked private or no-store.
+ * allowCrossOrigin (fonts only): also CORS responses, and opaque ones (the font stylesheet is loaded without CORS).
+ */
+export function isCacheable(res: { ok: boolean; status?: number; type?: string; headers: { get(name: string): string | null } }, allowCrossOrigin = false): boolean {
+  if (allowCrossOrigin && res.type === 'opaque') return true; // status and headers are hidden; a fixed font URL
+  if (!res.ok) return false;
+  if (res.type && res.type !== 'basic' && res.type !== 'default' && !(allowCrossOrigin && res.type === 'cors')) return false;
   const cc = res.headers.get('cache-control') ?? '';
   return !/no-store|private/i.test(cc) && !res.headers.get('set-cookie');
 }

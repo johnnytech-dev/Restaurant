@@ -30,7 +30,9 @@ interface WorkerScope {
 const PRECACHE = `studio-cafe-precache-${__SW_VERSION__}`;
 const IMAGES = 'studio-cafe-images-v1';
 const API = 'studio-cafe-api-v1';
+const FONTS = 'studio-cafe-fonts-v1';
 const MAX_IMAGES = 80;
+const MAX_FONTS = 20;
 const MAX_API = 40;
 const API_TIMEOUT_MS = 4000;
 
@@ -44,7 +46,7 @@ async function trim(cacheName: string, max: number) {
 }
 
 async function put(cacheName: string, request: Request, response: Response, max: number) {
-  if (!isCacheable(response)) return;
+  if (!isCacheable(response, cacheName === FONTS)) return;
   const cache = await caches.open(cacheName);
   await cache.put(request, response);
   void trim(cacheName, max);
@@ -78,10 +80,10 @@ async function networkFirst(request: Request): Promise<Response> {
   }
 }
 
-async function staleWhileRevalidate(request: Request): Promise<Response> {
-  const cached = await caches.match(request, { cacheName: IMAGES, ignoreVary: true });
+async function staleWhileRevalidate(request: Request, cacheName = IMAGES, max = MAX_IMAGES): Promise<Response> {
+  const cached = await caches.match(request, { cacheName, ignoreVary: true });
   const network = fetch(request).then((response) => {
-    void put(IMAGES, request, response.clone(), MAX_IMAGES);
+    void put(cacheName, request, response.clone(), max);
     return response;
   });
   if (cached) {
@@ -97,6 +99,9 @@ async function appShell(request: Request): Promise<Response> {
   } catch {
     const shell = await caches.match('/index.html', { cacheName: PRECACHE, ignoreVary: true });
     if (shell) return shell;
+    // Nothing cached yet (first visit cut short): a small branded "You're offline" page with Try again.
+    const offline = await caches.match('/offline.html', { cacheName: PRECACHE, ignoreVary: true });
+    if (offline) return offline;
     throw new Error('offline and no app shell cached');
   }
 }
@@ -114,7 +119,7 @@ scope.addEventListener('install', (event) => {
 scope.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([PRECACHE, IMAGES, API]);
+      const keep = new Set([PRECACHE, IMAGES, API, FONTS]);
       // Caches are per site, so anything not current is ours and stale (older versions, or names from before the rename).
       for (const name of await caches.keys()) if (!keep.has(name)) await caches.delete(name);
       await scope.clients.claim();
@@ -132,6 +137,7 @@ scope.addEventListener('fetch', (event) => {
   if (strategy === 'network-only') return; // the browser handles it; nothing is stored
   if (strategy === 'network-first') event.respondWith(networkFirst(request));
   else if (strategy === 'stale-while-revalidate') event.respondWith(staleWhileRevalidate(request));
+  else if (strategy === 'font') event.respondWith(staleWhileRevalidate(request, FONTS, MAX_FONTS));
   else if (strategy === 'app-shell') event.respondWith(appShell(request));
   else event.respondWith(cacheFirst(request));
 });
